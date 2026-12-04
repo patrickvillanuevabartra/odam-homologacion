@@ -264,13 +264,14 @@ function dirIniciar(){
       'Aquí está cada proveedor <b>una sola vez</b>, identificado por su <b>RUC</b>. Lo usan los dos módulos: en <b>Compras</b> lo invitas a cotizar y en <b>Homologación</b> lo evalúas. '
       +'El <b>estado</b> (Normal, Alerta, Lista negra o Vetado) lo calcula Homologación con sus evaluaciones; si un proveedor está en Lista negra o Vetado, Compras te avisará antes de invitarlo.'+cpEj('<i>MR Contratistas SAC</i>, RUC 20552589883, aparece una sola vez. Si lo invitas a cotizar en Compras y luego lo evalúas en Homologación, ambos usan este mismo registro; si cambias aquí su celular, se ve actualizado en los dos.'))
       +'<div class="cp-acts"><input id="dirBuscar" class="cp-inp" style="max-width:420px;" type="search" placeholder="Buscar por razón social o RUC" oninput="_dirFiltro=this.value;dirRender()">'
-      +'<div style="display:flex;gap:8px;"><button class="btn btn-o btn-sm" title="Vuelve a leer la lista desde QuintaDB para ver los cambios hechos en otra pestaña, otra computadora o desde Compras y Homologación" onclick="dirCargar(function(ok){dirRender();tst(ok?\'✅ Lista actualizada desde QuintaDB\':\'⚠️ No se pudo leer QuintaDB\');},true)">🔄 Actualizar</button>'
+      +'<div style="display:flex;gap:8px;">'
       +'<button class="btn btn-p btn-sm" onclick="dirEditar(null)">+ Nuevo proveedor</button></div></div>'
       +'<div id="dirForm"></div><div id="dirConteo" class="cp-sub"></div><div id="dirLista" class="cp-list"></div>';
     cpUrp();
   }
   var l=document.getElementById('dirLista');if(l&&_dirCarga!=='ok')l.innerHTML='<div class="cp-pend">Cargando el directorio desde QuintaDB…</div>';
-  dirCargar(function(){dirRender();});
+  // Cada vez que se entra a Proveedores se vuelve a leer QuintaDB: así siempre se ven los cambios hechos en Compras, Homologación u otra computadora
+  dirCargar(function(){dirRender();},_dirCarga==='ok');
 }
 function dirRender(){
   var l=document.getElementById('dirLista');if(!l)return;
