@@ -483,9 +483,10 @@ function cpVistaReq(){
   else if(_cpCarga==='error')lista='<div class="cp-pend">No se pudieron cargar los requerimientos.<br><button class="btn btn-o btn-sm" onclick="cpCargar()">Reintentar</button></div>';
   else lista=_cpLista.map(function(c,i){
     var k=getCategoria(c.categoria);
-    return '<button type="button" class="cp-item'+(_cpAct===c?' on':'')+'" onclick="cpElegir('+i+')">'
-      +'<div class="cp-item-nom">'+esc(c.nombre)+'</div>'
-      +'<div class="cp-item-meta">'+(k?k.icono+' '+esc(k.nombre):'Sin categoría')+' · '+_pkPlural((c.partidas||[]).length,'partida','partidas')+' · '+_pkPlural((c.ofertas||[]).length,'postor','postores')+(c.estado==='adjudicado'?' · 🏆 adjudicado':'')+'</div></button>';
+    return '<div role="button" tabindex="0" class="cp-item'+(_cpAct===c?' on':'')+'" onclick="cpElegir('+i+')" onkeydown="if(event.key===\'Enter\')cpElegir('+i+')">'
+      +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;"><div class="cp-item-nom">'+esc(c.nombre)+'</div>'
+      +'<button type="button" class="pk-tool del" style="font-size:.95rem;flex-shrink:0;" title="Eliminar este requerimiento" onclick="event.stopPropagation();cpEliminar('+i+')">🗑 Eliminar</button></div>'
+      +'<div class="cp-item-meta">'+(k?k.icono+' '+esc(k.nombre):'Sin categoría')+' · '+_pkPlural((c.partidas||[]).length,'partida','partidas')+' · '+_pkPlural((c.ofertas||[]).length,'postor','postores')+(c.estado==='adjudicado'?' · 🏆 adjudicado':'')+'</div></div>';
   }).join('')||'<div class="cp-pend">Todavía no tienes requerimientos.<br>Crea el primero con <b>+ Nuevo requerimiento</b>.</div>';
   h+='<div class="pk-layout"><aside><div class="cp-acts" style="margin-top:0;"><b style="font-size:1.05rem;">Tus requerimientos</b>'
     +'<button class="btn btn-p btn-sm" onclick="cpNuevo()">+ Nuevo requerimiento</button></div><div class="cp-list">'+lista+'</div></aside><section>'+cpFormReq()+'</section></div>';
@@ -597,10 +598,13 @@ function cpNuevo(){
   _cpSucio=true;cpRender();
   setTimeout(function(){var n=document.getElementById('cqNom');if(n){n.focus();n.select();}},40);
 }
-function cpEliminar(){
-  var c=_cpAct;if(!c)return;
-  if(!confirm('¿Eliminar el requerimiento "'+c.nombre+'" con sus partidas y ofertas?\n\nNo se puede deshacer.'))return;
-  _cpLista=_cpLista.filter(function(x){return x!==c;});_cpAct=null;_cpSucio=false;cpRender();
+function cpEliminar(i){
+  var c=(i==null)?_cpAct:_cpLista[i];if(!c)return;
+  var det=_pkPlural((c.partidas||[]).length,'partida','partidas')+' y '+_pkPlural((c.ofertas||[]).length,'postor','postores');
+  if(!confirm('¿Eliminar el requerimiento "'+c.nombre+'"?\n\nSe borrarán también sus '+det+', las bases y la evaluación.\n\nNo se puede deshacer.'))return;
+  _cpLista=_cpLista.filter(function(x){return x!==c;});
+  if(_cpAct===c){_cpAct=null;_cpSucio=false;}
+  cpRender();
   if(c._qid)qdbFetch({accion:'eliminarCompra',qid:c._qid},function(res){tst(res&&res.ok?'✅ Requerimiento eliminado':'⚠️ No se pudo eliminar en QuintaDB');});
 }
 
