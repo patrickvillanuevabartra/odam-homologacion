@@ -80,6 +80,11 @@ function cpEstadoKey(e){e=String(e||'normal').toLowerCase().replace(/\s+/g,'_');
 function cpBadge(e){var k=cpEstadoKey(e);return '<span class="cp-badge b-'+k+'">'+CP_ESTADOS[k]+'</span>';}
 function cpNota(ico,tit,html){return '<div class="paso-nota"><span class="pn-ico">'+ico+'</span><div><div class="pn-tit">'+tit+'</div>'+html+'</div></div>';}
 function cpEj(html){return '<div class="cp-ej"><b>📝 Ejemplo:</b> '+html+'</div>';}
+function cpEsUrl(v){return /^https?:\/\//i.test(String(v||'').trim());}
+function cpAbrir(v){return cpEsUrl(v)?' <a href="'+esc(String(v).trim())+'" target="_blank" rel="noopener" style="font-weight:700;white-space:nowrap;">Abrir ↗</a>':'';}
+var CP_NOTA_ENLACE='Pega aquí el enlace al archivo guardado en <b>Google Drive</b> o <b>OneDrive</b> (la cotización en PDF, una foto o una captura). '
+  +'Antes de copiarlo, compártelo como <b>“Cualquier persona con el enlace puede ver”</b>; si no, los demás usuarios no podrán abrirlo. '
+  +'Si no hay archivo, escribe una nota breve, por ejemplo: <i>“Cotización por WhatsApp del 02/12/2026”</i>.';
 function cpUrp(){try{if(typeof urpNotasPasos==='function')urpNotasPasos();}catch(e){}}
 
 // ══════════════════════════════════════
@@ -535,7 +540,7 @@ function cpMercadoHtml(){
       +'<td><input value="'+esc(f.fuente||'')+'" placeholder="Proveedor, tienda o compra" oninput="'+b+'.fuente=this.value;cpMarcar()"></td>'
       +'<td style="width:150px;"><input class="n" inputmode="decimal" value="'+(f.monto==null?'':f.monto)+'" placeholder="0.00" onchange="'+b+'.monto=cpNum(this.value);cpMarcar();cpMercadoAplicar();cpRender()"></td>'
       +'<td style="width:160px;"><input type="date" value="'+esc(f.fecha||'')+'" onchange="'+b+'.fecha=this.value;cpMarcar();cpRender()">'+(viejo?'<div class="cp-ayuda" style="color:#92400E;">Tiene más de 6 meses</div>':'')+'</td>'
-      +'<td><input value="'+esc(f.obs||'')+'" placeholder="Enlace o nota" oninput="'+b+'.obs=this.value;cpMarcar()"></td>'
+      +'<td><input value="'+esc(f.obs||'')+'" placeholder="Enlace de Drive/OneDrive o nota" oninput="'+b+'.obs=this.value;cpMarcar()" onchange="cpRender()">'+(cpEsUrl(f.obs)?'<div style="text-align:right;margin-top:3px;">'+cpAbrir(f.obs)+'</div>':'')+'</td>'
       +'<td><button class="pk-tool del" onclick="cpMer().fuentes.splice('+i+',1);cpMarcar();cpMercadoAplicar();cpRender()">🗑</button></td></tr>';
   }).join('');
   var avisos='';
@@ -549,6 +554,7 @@ function cpMercadoHtml(){
     +'<div class="cp-scroll"><table class="cp-tabla"><thead><tr><th>N°</th><th>Tipo</th><th>Fuente</th><th class="num">Monto total (S/, con IGV)</th><th>Fecha</th><th>Enlace o nota</th><th></th></tr></thead><tbody>'
     +(filas||'<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:14px;">Aún no hay fuentes.</td></tr>')+'</tbody></table></div>'
     +'<div class="cp-acts"><button class="btn btn-o" onclick="cpMer().fuentes.push({tipo:\'cotizacion\',fuente:\'\',monto:null,fecha:cpHoy(),obs:\'\'});cpMarcar();cpRender()">+ Agregar fuente</button></div>'
+    +cpNota('🔗','¿Qué va en “Enlace o nota”?',CP_NOTA_ENLACE+cpEj('Guardaste el PDF de José Morales en Drive → clic derecho → <i>Compartir</i> → <i>Cualquier persona con el enlace</i> → <i>Copiar vínculo</i>, y lo pegas aquí. Aparecerá el botón <b>Abrir ↗</b> para revisarlo.'))
     +'<div class="cp-grid2"><div><label class="cp-lbl">¿Cómo se calcula?</label><select class="cp-inp" onchange="cpMer().metodo=this.value;cpMarcar();cpMercadoAplicar();cpRender()">'
     +Object.keys(CP_METODOS).map(function(k){return '<option value="'+k+'"'+(m.metodo===k?' selected':'')+'>'+CP_METODOS[k]+'</option>';}).join('')+'</select>'
     +'<div class="cp-ayuda">Promedio: suma de montos ÷ número de fuentes. Mediana: el valor del medio, útil si una fuente es muy distinta. Menor valor: el más bajo.</div></div>'
@@ -660,7 +666,8 @@ function cpOfertaHtml(o,oi){
     +inp('plazo_dias','Plazo de ejecución (días)','Ej.: 30','n')+inp('garantia_meses','Garantía (meses)','Ej.: 6 (0 si no ofrece)','n')
     +inp('adelanto_pct','Adelanto pedido (%)','Ej.: 20','n')+inp('validez_dias','Validez de la oferta (días)','Ej.: 15','n')+inp('forma_pago','Forma de pago','Ej.: 20 % adelanto, saldo al terminar')+'</div>'
     +'<label class="cp-lbl">¿Qué NO incluye? (exclusiones)</label><textarea class="cp-inp" rows="2" placeholder="Ej.: acabados, conexiones eléctricas, eliminación de desmonte" oninput="_cpAct.ofertas['+oi+'].exclusiones=this.value;cpMarcar()">'+esc(o.exclusiones||'')+'</textarea>'
-    +'<div class="cp-grid2"><div><label class="cp-lbl">Enlace al PDF de la cotización</label><input class="cp-inp" value="'+esc(o.archivo_url||'')+'" placeholder="https://drive.google.com/…" oninput="_cpAct.ofertas['+oi+'].archivo_url=this.value;cpMarcar()"></div>'
+    +'<div class="cp-grid2"><div><label class="cp-lbl">Enlace a la cotización (Google Drive u OneDrive)'+cpAbrir(o.archivo_url)+'</label><input class="cp-inp" value="'+esc(o.archivo_url||'')+'" placeholder="https://drive.google.com/… o https://onedrive.live.com/…" oninput="_cpAct.ofertas['+oi+'].archivo_url=this.value;cpMarcar()" onchange="cpRender()">'
+    +'<div class="cp-ayuda">Sube el PDF a Drive u OneDrive, compártelo como <b>“Cualquier persona con el enlace puede ver”</b> y pega aquí el enlace. Así cualquier evaluador puede abrirlo.</div></div>'
     +'<div><label class="cp-lbl">Fecha de la cotización</label><input type="date" class="cp-inp" value="'+esc(o.fecha||'')+'" onchange="_cpAct.ofertas['+oi+'].fecha=this.value;cpMarcar()"></div></div>'
     +'<label class="cp-lbl">Observación</label><input class="cp-inp" value="'+esc(o.observacion||'')+'" oninput="_cpAct.ofertas['+oi+'].observacion=this.value;cpMarcar()"></div></div>';
 }
