@@ -557,9 +557,17 @@ function cpMercadoHtml(){
     +cpNota('🔗','¿Qué va en “Enlace o nota”?',CP_NOTA_ENLACE+cpEj('Guardaste el PDF de José Morales en Drive → clic derecho → <i>Compartir</i> → <i>Cualquier persona con el enlace</i> → <i>Copiar vínculo</i>, y lo pegas aquí. Aparecerá el botón <b>Abrir ↗</b> para revisarlo.'))
     +'<div class="cp-grid2"><div><label class="cp-lbl">¿Cómo se calcula?</label><select class="cp-inp" onchange="cpMer().metodo=this.value;cpMarcar();cpMercadoAplicar();cpRender()">'
     +Object.keys(CP_METODOS).map(function(k){return '<option value="'+k+'"'+(m.metodo===k?' selected':'')+'>'+CP_METODOS[k]+'</option>';}).join('')+'</select>'
-    +'<div class="cp-ayuda">Promedio: suma de montos ÷ número de fuentes. Mediana: el valor del medio, útil si una fuente es muy distinta. Menor valor: el más bajo.</div></div>'
+    +'</div>'
     +'<div><label class="cp-lbl">Resultado del estudio</label><div style="font-size:1.2rem;font-weight:700;">'+(r.valor!=null?cpSoles(r.valor):'—')+'</div>'
     +'<div class="cp-ayuda">'+(r.n?_pkPlural(r.n,'fuente','fuentes')+' · rango '+cpSoles(r.min)+' a '+cpSoles(r.max):'Agrega fuentes para calcularlo')+'</div></div></div>'
+    +'<div style="height:14px"></div>'+cpNota('🧮','¿Qué método elijo y qué significa el resultado?',
+      'El <b>resultado del estudio</b> es el valor referencial: el monto máximo que se aceptará. Se calcula con los montos de la tabla según el método que elijas:'
+      +'<ul style="margin:6px 0 0 20px;line-height:1.6;">'
+      +'<li><b>Promedio:</b> suma de los montos ÷ número de fuentes. Úsalo cuando los precios son parecidos entre sí. <i>3,400 + 3,100 + 3,300 = 9,800 ÷ 3 = S/ 3,266.67.</i></li>'
+      +'<li><b>Mediana:</b> ordena los montos y toma el del medio (con dos fuentes, el promedio de ambas). Úsalo cuando una fuente es mucho más cara o más barata que las demás, para que no distorsione el valor. <i>3,100 · 3,400 · 5,600 → S/ 3,400.</i></li>'
+      +'<li><b>Menor valor:</b> toma el monto más bajo. Es el más exigente: las ofertas que lo superen quedarán fuera, así que úsalo solo si estás seguro de que ese precio es real y cubre todo el alcance. <i>3,100 · 3,400 · 5,600 → S/ 3,100.</i></li></ul>'
+      +'<b>Fijar el valor a mano</b> sirve cuando ya existe un monto aprobado (por ejemplo, el presupuesto asignado). En ese caso el estudio queda como referencia y debes escribir el motivo.'
+      +cpEj('Con una sola fuente de S/ 4,770, los tres métodos dan lo mismo (S/ 4,770): por eso el sistema recomienda conseguir al menos 2 o 3 fuentes.'))
     +avisos
     +'<label style="display:flex;gap:8px;align-items:center;font-size:1rem;margin-top:12px;"><input type="checkbox" style="width:20px;height:20px;"'+(m.manual?' checked':'')
     +' onchange="cpMer().manual=this.checked;cpMarcar();if(!this.checked)cpMercadoAplicar();cpRender()">Fijar el valor referencial a mano (por ejemplo, si hay un presupuesto aprobado)</label>'
