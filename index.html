@@ -736,7 +736,7 @@ html,body{background:#f1f5f9;font-family:"IBM Plex Sans",sans-serif;color:var(--
   <div class="paso-nota"><span class="pn-ico">✍️</span><div>
     <div class="pn-tit">Califica a cada proveedor</div>
     Elige el proveedor y, en cada criterio, asigna su nota de 0 a 1 (según la rúbrica o el indicador definidos en el paso 4).
-    Agrega los links de evidencia con <b>«+ Agregar link»</b> y pulsa <b>Guardar</b>.
+    Agrega la evidencia con <b>«📎 Subir archivo de evidencia»</b> (se guarda en el Drive del sistema) o pegando un link con <b>«+ Agregar link»</b>, y pulsa <b>Guardar</b>.
     <ul><li><b>Calificación ponderada</b> de un criterio = nota × peso. Ejemplo: 0,90 × 20 % = 0,18.</li>
     <li><b>Calificación total</b> = suma de las calificaciones ponderadas (de 0 a 1). Esa cifra se ubica en la escala del paso 3 y da la categoría final A, B, C o D.</li></ul>
   </div></div>
@@ -6278,7 +6278,7 @@ function buildEval(loading){
       right.appendChild(item);
     });
     var eW=document.createElement('div'); eW.style.marginTop='10px';
-    var eT=document.createElement('div'); eT.className='ev-ev-title'; eT.textContent='Evidencia (links) y comentario'; eW.appendChild(eT);
+    var eT=document.createElement('div'); eT.className='ev-ev-title'; eT.textContent='Evidencia (archivos o links) y comentario'; eW.appendChild(eT);
 
     // Input de link + botón agregar
     var linkRow=document.createElement('div');
@@ -6311,6 +6311,20 @@ function buildEval(loading){
     var linkNota=document.createElement('div');
     linkNota.style.cssText='font-size:.76rem;line-height:1.4;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;padding:6px 8px;';
     linkNota.textContent='Pega el link y su descripción, y pulsa «+ Agregar link». Solo se guardan los links que aparecen en la lista de abajo.';
+    // Subir un archivo como evidencia (se guarda en Drive, igual que los archivos del proveedor)
+    var upInp=document.createElement('input'); upInp.type='file'; upInp.multiple=true; upInp.style.display='none';
+    upInp.accept='.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.zip';
+    var upBtn=document.createElement('button'); upBtn.type='button';
+    upBtn.textContent='📎 Subir archivo de evidencia';
+    upBtn.style.cssText='padding:9px 12px;border-radius:7px;background:var(--primary);border:none;color:white;font-size:.92rem;font-weight:700;cursor:pointer;font-family:inherit;';
+    var upEst=document.createElement('div'); upEst.style.cssText='font-size:.8rem;color:var(--muted);';
+    var oLbl=document.createElement('div'); oLbl.style.cssText='font-size:.8rem;color:var(--muted);text-align:center;margin:2px 0;'; oLbl.textContent='— o pega un link —';
+    (function(cid,inp,btn,est){
+      btn.onclick=function(){inp.click();};
+      inp.onchange=function(){ evSubirArchivos(cid,inp,btn,est); };
+    })(c.id,upInp,upBtn,upEst);
+    linkRow.appendChild(upInp); linkRow.appendChild(upBtn); linkRow.appendChild(upEst); linkRow.appendChild(oLbl);
+    linkNota.textContent='Sube el archivo con «📎 Subir archivo de evidencia» (queda en el Drive del sistema), o pega un link con su descripción y pulsa «+ Agregar link». Solo se guardan las evidencias que aparecen en la lista de abajo; luego pulsa Guardar.';
     linkRow.appendChild(linkInp); linkRow.appendChild(linkNom); linkRow.appendChild(linkBtn); linkRow.appendChild(linkNota);
     eW.appendChild(linkRow);
     var eL=document.createElement('div'); eL.id='evfiles-'+c.id; eW.appendChild(eL);
@@ -6492,6 +6506,38 @@ function rmFile(id,i){
   if(evFiles[provActualId]&&evFiles[provActualId][id]){
     evFiles[provActualId][id].splice(i,1);renderEv(id);
   }
+}
+// Sube uno o varios archivos como evidencia de un criterio (requiere Apps Script v12)
+function evSubirArchivos(cid,inp,btn,est){
+  var files=[].slice.call(inp.files||[]);if(!files.length)return;
+  var pv=(typeof provs!=='undefined'?provs:[]).find(function(p){return p.id===provActualId;})||{};
+  var carpeta=((pv.nom||'Proveedor')+' — evidencias').slice(0,80);
+  var n=0,fallos=[];btn.disabled=true;
+  function sig(){
+    if(n>=files.length){
+      inp.value='';btn.disabled=false;
+      est.innerHTML=fallos.length?'<b style="color:#991B1B;">No se pudo subir:</b> '+esc(fallos.join(' · '))+'. Puedes pegar un link.':'✓ Evidencia cargada. Recuerda pulsar Guardar.';
+      renderEv(cid);return;
+    }
+    var f=files[n++],mb=f.size/1048576;
+    est.textContent='Subiendo '+f.name+' ('+n+' de '+files.length+')…';
+    if(mb>10){fallos.push(f.name+' pesa '+mb.toFixed(1)+' MB (máximo 10 MB)');sig();return;}
+    var lector=new FileReader();
+    lector.onload=function(){
+      qdbFetch({accion:'guardarArchivo',nombre:f.name,mime:f.type||'',base64:String(lector.result).split(',')[1],carpeta:carpeta,usuario:getUsuarioCorreo()},function(res){
+        if(res&&res.ok&&res.url){
+          if(!evFiles[provActualId])evFiles[provActualId]={};
+          if(!evFiles[provActualId][cid])evFiles[provActualId][cid]=[];
+          evFiles[provActualId][cid].push({name:res.nombre||f.name,url:res.url});
+          renderEv(cid);
+        } else fallos.push(f.name+(res&&res.error?': '+res.error:': sin respuesta del servidor'));
+        sig();
+      },120000);
+    };
+    lector.onerror=function(){fallos.push(f.name+': no se pudo leer');sig();};
+    lector.readAsDataURL(f);
+  }
+  sig();
 }
 function renderEv(id){
   var files=(evFiles[provActualId]&&evFiles[provActualId][id])||[];
