@@ -211,9 +211,14 @@ function dirUpsert(o,origen,cb){
     var d=dirBuscar(o);
     var nuevo=!d;
     if(!d)d={razon_social:'',origen:origen||'',categorias:[],etiquetas:[],estado:'normal'};
-    ['ruc','razon_social','contacto_nombre','contacto_celular','contacto_email','direccion','n_cuenta','cci','web'].forEach(function(k){
+    ['ruc','razon_social','contacto_nombre','contacto_celular','contacto_email','direccion','n_cuenta','cci'].forEach(function(k){
       if(o[k]&&String(o[k]).trim())d[k]=String(o[k]).trim();
     });
+    // Web y redes: se agregan las nuevas sin borrar las que ya había
+    if(o.web&&String(o.web).trim()){
+      var ya=dirWebs(d.web);dirWebs(o.web).forEach(function(u){if(ya.indexOf(u)<0)ya.push(u);});
+      d.web=ya.join('\n')||String(o.web).trim();
+    }
     if(o.estado)d.estado=cpEstadoKey(o.estado);
     if(o.categoria&&d.categorias.indexOf(o.categoria)<0)d.categorias.push(o.categoria);
     (o.etiquetas||[]).forEach(function(e){if(d.etiquetas.indexOf(e)<0)d.etiquetas.push(e);});
@@ -282,6 +287,7 @@ function dirRender(){
       +'<button class="pk-tool del" style="font-size:.95rem;" onclick="dirEliminar('+i+')">🗑 Eliminar</button></div></div>'
       +'<div class="cp-item-meta">RUC: '+(esc(d.ruc)||'<i>sin RUC</i>')+(d.contacto_nombre?' · '+esc(d.contacto_nombre):'')+(d.contacto_celular?' · '+esc(d.contacto_celular):'')+'</div>'
       +(cats?'<div class="cp-item-meta">'+cats+'</div>':'')
+      +(dirWebs(d.web).length?'<div class="cp-item-meta">🌐 '+dirWebs(d.web).map(function(u){return '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(dirWebNombre(u))+'</a>';}).join(' · ')+'</div>':'')
       +((d.archivos||[]).length?'<div class="cp-item-meta">📎 '+d.archivos.map(function(a){return '<a href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.nombre)+'</a>';}).join(' · ')+'</div>':'')
       +'<div class="cp-item-meta">Registrado desde: '+(d.origen==='compras'?'🛒 Compras':d.origen==='homologacion'?'✅ Homologación':'📇 Directorio')+'</div></div>';
   }).join('')||'<div class="cp-pend">'+(q?'Ningún proveedor coincide con la búsqueda.':'Aún no hay proveedores. Usa <b>+ Nuevo proveedor</b>.')+'</div>';
@@ -308,7 +314,10 @@ function dirEditar(i){
   f.innerHTML='<div class="cp-card" style="border-color:var(--primary);"><div class="cp-h">'+(i===null?'Nuevo proveedor':'Editar proveedor')+'</div>'
     +'<div class="cp-grid2">'+campo('Razón social *','razon_social','Ej.: MR Contratistas SAC')+campo('RUC (11 dígitos)','ruc','20xxxxxxxxx')
     +campo('Nombre de contacto','contacto_nombre')+campo('Celular','contacto_celular')+campo('Correo','contacto_email')+campo('Dirección','direccion')
-    +campo('N° de cuenta','n_cuenta')+campo('CCI','cci')+campo('Web o red social','web')+'</div>'
+    +campo('N° de cuenta','n_cuenta')+campo('CCI','cci')+'</div>'
+    +'<label class="cp-lbl" for="df_web">Web y redes sociales (una por línea)</label>'
+    +'<textarea class="cp-inp" id="df_web" rows="3" placeholder="https://www.mrcontratistas.pe&#10;https://www.facebook.com/mrcontratistas&#10;https://www.instagram.com/mrcontratistas">'+esc(d.web||'')+'</textarea>'
+    +'<div class="cp-ayuda">Puedes poner varias: la página web, Facebook, Instagram, TikTok o LinkedIn, <b>cada una en su propia línea</b> (pulsa Enter entre una y otra). Copia la dirección completa desde el navegador.</div>'
     +'<label class="cp-lbl">Observación</label><textarea class="cp-inp" id="df_observacion" rows="2">'+esc(d.observacion||'')+'</textarea>'
     +'<div class="cp-ayuda">Estado actual: '+cpBadge(d.estado)+' — lo actualiza Homologación según las evaluaciones.</div>'
     +'<label class="cp-lbl">📎 Archivos del proveedor</label>'
@@ -326,6 +335,14 @@ function dirEditar(i){
     +'<button class="btn btn-p" onclick="dirGuardarForm('+(i===null?'null':i)+')">💾 Guardar proveedor</button></div></div>';
   f.scrollIntoView({behavior:'smooth',block:'start'});
   dirPintarArch();cpUrp();
+}
+// Web y redes: se guardan en el mismo campo, una por línea
+function dirWebs(t){return String(t||'').split(/[\n\r]+|\s*;\s*/).map(function(x){x=x.trim();if(x&&!/^https?:\/\//i.test(x)&&/\./.test(x))x='https://'+x;return x;}).filter(function(x){return /^https?:\/\//i.test(x);});}
+function dirWebNombre(u){
+  var h=u.replace(/^https?:\/\/(www\.)?/i,'').split(/[\/?#]/)[0].toLowerCase();
+  var m={'facebook.com':'Facebook','fb.com':'Facebook','instagram.com':'Instagram','tiktok.com':'TikTok','linkedin.com':'LinkedIn','youtube.com':'YouTube','wa.me':'WhatsApp','x.com':'X','twitter.com':'X'};
+  for(var k in m)if(h===k||h.slice(-k.length-1)==='.'+k)return m[k];
+  return 'Web ('+h+')';
 }
 // ── Archivos del proveedor ──
 var DIR_MAX_MB=10,_dirFormArch=[],_dirFormIdx=null;
@@ -454,7 +471,7 @@ function homologDesdeDirectorio(){
   var ya=(typeof provs!=='undefined'?provs:[]).map(function(p){return _dirClave({ruc:p.ruc,razon_social:p.nom});});
   dirElegir('Elegir proveedor del directorio',function(d){
     addProv({id:'p'+(++provSeq),nom:d.razon_social,ruc:d.ruc,dir:d.direccion,contactoNom:d.contacto_nombre,
-      contactoCel:d.contacto_celular,contactoEmail:d.contacto_email,nCuenta:d.n_cuenta,cci:d.cci,linkEmpresa:d.web,
+      contactoCel:d.contacto_celular,contactoEmail:d.contacto_email,nCuenta:d.n_cuenta,cci:d.cci,linkEmpresa:dirWebs(d.web)[0]||d.web,
       fec:cpHoy(),mat:'',eva:'',guardado:false,_modificado:true});
     tst('✅ '+d.razon_social+' agregado. Revisa sus datos y guárdalo con 💾');
   },{excluir:ya,origen:'homologacion'});
