@@ -43,6 +43,7 @@ var css=`
 .cp-tabla td{border-bottom:1px solid var(--border);padding:8px;vertical-align:top;}
 .cp-tabla td.num,.cp-tabla th.num{text-align:right;white-space:nowrap;}
 .cp-tabla tr.tot td{font-weight:700;background:var(--surface);border-top:2px solid var(--primary);}
+.cp-tabla textarea.cp-ta{width:100%;padding:7px 8px;border:1.5px solid var(--border);border-radius:6px;font-size:.98rem;font-family:inherit;line-height:1.4;resize:vertical;overflow:hidden;min-height:40px;display:block;}
 .cp-tabla input{width:100%;padding:7px 8px;border:1.5px solid var(--border);border-radius:6px;font-size:.98rem;font-family:inherit;}
 .cp-tabla input.n{text-align:right;}
 .cp-scroll{overflow-x:auto;border:1.5px solid var(--border);border-radius:10px;}
@@ -85,6 +86,10 @@ function cpAbrir(v){return cpEsUrl(v)?' <a href="'+esc(String(v).trim())+'" targ
 var CP_NOTA_ENLACE='Pega aquí el enlace al archivo guardado en <b>Google Drive</b> o <b>OneDrive</b> (la cotización en PDF, una foto o una captura). '
   +'Antes de copiarlo, compártelo como <b>“Cualquier persona con el enlace puede ver”</b>; si no, los demás usuarios no podrán abrirlo. '
   +'Si no hay archivo, escribe una nota breve, por ejemplo: <i>“Cotización por WhatsApp del 02/12/2026”</i>.';
+// Cuadro de texto que crece con el contenido (para textos largos que se puedan leer y editar completos)
+function cpTa(valor,ph,oninput){return '<textarea class="cp-ta" rows="1" placeholder="'+(ph||'')+'" oninput="cpAutoAlto(this);'+oninput+'">'+esc(valor||'')+'</textarea>';}
+function cpAutoAlto(el){el.style.height='auto';el.style.height=(el.scrollHeight+3)+'px';}
+function cpAjustarAltos(){document.querySelectorAll('textarea.cp-ta').forEach(cpAutoAlto);}
 function cpUrp(){try{if(typeof urpNotasPasos==='function')urpNotasPasos();}catch(e){}}
 
 // ══════════════════════════════════════
@@ -464,6 +469,7 @@ function cpRender(){
   var tit=_cpAct?'<div class="cp-sub" style="font-size:1rem;margin:0 0 6px;">Requerimiento: <b>'+esc(_cpAct.nombre)+'</b></div>':'';
   w.innerHTML=(_cpPaso>0?cpNav():'')+'<p class="stitle">Paso '+(_cpPaso+1)+' — '+CP_PASOS[_cpPaso]+'</p>'+tit+f()+(_cpPaso>0?cpNav():'');
   cpUrp();
+  setTimeout(cpAjustarAltos,0);
 }
 
 // ── Paso 1: Requerimiento ──
@@ -537,7 +543,7 @@ function cpMercadoHtml(){
     var viejo=f.fecha&&((hoy-new Date(f.fecha))/864e5>180);
     return '<tr><td style="font-weight:700;">'+(i+1)+'</td>'
       +'<td style="min-width:220px;"><select onchange="'+b+'.tipo=this.value;cpMarcar()" class="cp-inp" style="padding:6px;font-size:.95rem;">'+Object.keys(CP_FUENTES).map(function(k){return '<option value="'+k+'"'+(f.tipo===k?' selected':'')+'>'+CP_FUENTES[k]+'</option>';}).join('')+'</select></td>'
-      +'<td><input value="'+esc(f.fuente||'')+'" placeholder="Proveedor, tienda o compra" oninput="'+b+'.fuente=this.value;cpMarcar()"></td>'
+      +'<td style="min-width:180px;">'+cpTa(f.fuente,'Proveedor, tienda o compra',b+'.fuente=this.value;cpMarcar()')+'</td>'
       +'<td style="width:150px;"><input class="n" inputmode="decimal" value="'+(f.monto==null?'':f.monto)+'" placeholder="0.00" onchange="'+b+'.monto=cpNum(this.value);cpMarcar();cpMercadoAplicar();cpRender()"></td>'
       +'<td style="width:160px;"><input type="date" value="'+esc(f.fecha||'')+'" onchange="'+b+'.fecha=this.value;cpMarcar();cpRender()">'+(viejo?'<div class="cp-ayuda" style="color:#92400E;">Tiene más de 6 meses</div>':'')+'</td>'
       +'<td><input value="'+esc(f.obs||'')+'" placeholder="Enlace de Drive/OneDrive o nota" oninput="'+b+'.obs=this.value;cpMarcar()" onchange="cpRender()">'+(cpEsUrl(f.obs)?'<div style="text-align:right;margin-top:3px;">'+cpAbrir(f.obs)+'</div>':'')+'</td>'
@@ -608,7 +614,7 @@ function cpVistaPartidas(){
     +k.etiquetas.map(function(e){return '<button type="button" class="cp-chip" onclick="cpAddPartida(\''+esc(e).replace(/'/g,"\\'")+'\')">+ '+esc(e)+'</button>';}).join(''):'';
   var filas=(c.partidas||[]).map(function(p,i){
     return '<tr><td style="width:56px;font-weight:700;">'+(i+1)+'</td>'
-      +'<td><input value="'+esc(p.descripcion)+'" placeholder="Descripción de la partida" oninput="_cpAct.partidas['+i+'].descripcion=this.value;cpMarcar()"></td>'
+      +'<td>'+cpTa(p.descripcion,'Descripción de la partida','_cpAct.partidas['+i+'].descripcion=this.value;cpMarcar()')+'</td>'
       +'<td style="width:120px;"><input value="'+esc(p.unidad||'')+'" placeholder="m², und, glb" oninput="_cpAct.partidas['+i+'].unidad=this.value;cpMarcar()"></td>'
       +'<td style="width:120px;"><input class="n" inputmode="decimal" value="'+(p.cantidad==null?'':p.cantidad)+'" oninput="_cpAct.partidas['+i+'].cantidad=cpNum(this.value);cpMarcar()"></td>'
       +'<td style="width:110px;white-space:nowrap;"><button class="pk-tool" title="Subir" onclick="cpMoverPartida('+i+',-1)">▲</button> '
@@ -621,7 +627,7 @@ function cpVistaPartidas(){
   return h;
 }
 function cpAddPartida(txt){_cpAct.partidas.push({id:cpUid('pt'),descripcion:txt||'',unidad:txt?'glb':'',cantidad:txt?1:null});cpMarcar();cpRender();
-  setTimeout(function(){var ins=document.querySelectorAll('.cp-tabla tbody tr:last-child input');if(ins[0]&&!txt)ins[0].focus();},30);}
+  setTimeout(function(){var ins=document.querySelectorAll('.cp-tabla tbody tr:last-child textarea, .cp-tabla tbody tr:last-child input');if(ins[0]&&!txt)ins[0].focus();},30);}
 function cpQuitarPartida(i){
   var p=_cpAct.partidas[i];
   var conPrecio=(_cpAct.ofertas||[]).some(function(o){return o.precios&&o.precios[p.id]&&o.precios[p.id].pu!=null;});
@@ -827,8 +833,8 @@ function cpVistaBases(){
     +cpEj('Requisito: <i>RUC activo y habido</i> · Cómo se comprueba: <i>consulta RUC en SUNAT</i>. Si SUNAT muestra “no habido”, el postor queda fuera aunque su propuesta sea buena.'))
     +'<div class="cp-scroll"><table class="cp-tabla"><thead><tr><th style="width:50px;">N°</th><th>Requisito</th><th>Cómo se comprueba</th><th style="width:60px;"></th></tr></thead><tbody>'
     +(t.requisitos.map(function(r,i){
-      return '<tr><td style="font-weight:700;">'+(i+1)+'</td><td><input value="'+esc(r.nombre)+'" oninput="cpT().requisitos['+i+'].nombre=this.value;cpMarcar()"></td>'
-        +'<td><input value="'+esc(r.evidencia||'')+'" placeholder="Ej.: declaración jurada" oninput="cpT().requisitos['+i+'].evidencia=this.value;cpMarcar()"></td>'
+      return '<tr><td style="font-weight:700;">'+(i+1)+'</td><td>'+cpTa(r.nombre,'Requisito','cpT().requisitos['+i+'].nombre=this.value;cpMarcar()')+'</td>'
+        +'<td>'+cpTa(r.evidencia,'Ej.: declaración jurada','cpT().requisitos['+i+'].evidencia=this.value;cpMarcar()')+'</td>'
         +'<td><button class="pk-tool del" onclick="cpQuitarReq('+i+')">🗑</button></td></tr>';
     }).join('')||'<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:14px;">Sin requisitos: todos los postores quedan habilitados.</td></tr>')
     +'</tbody></table></div><div class="cp-acts"><button class="btn btn-o" onclick="cpT().requisitos.push({id:cpUid(\'rq\'),nombre:\'\',evidencia:\'\'});cpMarcar();cpRender()">+ Agregar requisito</button></div></div>';
