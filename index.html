@@ -1831,7 +1831,7 @@ function qdbFetch(params, callback, timeoutMs){
   var url = GS_URL + '?' + qs + '&t=' + Date.now();
   try {
     var req;
-    if(esEscritura && url.length > QDB_GET_MAX){
+    if(esEscritura && (url.length > QDB_GET_MAX || params.accion==='guardarArchivo')){
       // text/plain evita el preflight CORS; doPost lee e.postData.contents
       req = fetch(GS_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(params)});
     } else {
@@ -7640,7 +7640,7 @@ if(document.readyState==='loading'){
 }
 
 </script>
-<script src="compras.js?v=13"></script>
+<script src="compras.js?v=14"></script>
 <style id="urp-comun-css">
   /* ===== Urpito · SGOE FI URP (módulo común) ===== */
   .urp-guia{display:flex;gap:14px;align-items:flex-start}

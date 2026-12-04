@@ -160,7 +160,7 @@ function _dirMap(r){
     etiquetas:String(r.etiquetas||'').split(/\s*;\s*/).filter(Boolean),
     estado:cpEstadoKey(r.estado),origen:r.origen||'',observacion:r.observacion||'',
     propietario:(r.propietario||'').toLowerCase(),propietario_nombre:r.propietario_nombre||'',
-    fecha_registro:r.fecha_registro||''};
+    fecha_registro:r.fecha_registro||'',archivos:(function(){var a=safeJsonParse(r.archivos_json,[]);return Array.isArray(a)?a:[];})()};
 }
 function _dirClave(o){var r=cpRuc(o.ruc);return r.length===11?'r:'+r:'n:'+_pkNorm(o.razon_social||o.nom||'');}
 function dirCargar(cb,forzar){
@@ -193,7 +193,7 @@ function _dirDatos(d){
     n_cuenta:d.n_cuenta||'',cci:d.cci||'',web:d.web||'',categorias:(d.categorias||[]).join('; '),
     etiquetas:(d.etiquetas||[]).join('; '),estado:d.estado||'normal',origen:d.origen||'',observacion:d.observacion||'',
     propietario:getUsuarioCorreo(),propietario_nombre:getUsuarioNombre(),
-    fecha_registro:d.fecha_registro||cpHoy(),ultima_actualizacion:cpHoy()};
+    fecha_registro:d.fecha_registro||cpHoy(),ultima_actualizacion:cpHoy(),archivos_json:JSON.stringify(d.archivos||[])};
 }
 function dirGuardar(d,cb){
   if(!d.id)d.id=cpUid('dir');
@@ -282,6 +282,7 @@ function dirRender(){
       +'<button class="pk-tool del" style="font-size:.95rem;" onclick="dirEliminar('+i+')">🗑 Eliminar</button></div></div>'
       +'<div class="cp-item-meta">RUC: '+(esc(d.ruc)||'<i>sin RUC</i>')+(d.contacto_nombre?' · '+esc(d.contacto_nombre):'')+(d.contacto_celular?' · '+esc(d.contacto_celular):'')+'</div>'
       +(cats?'<div class="cp-item-meta">'+cats+'</div>':'')
+      +((d.archivos||[]).length?'<div class="cp-item-meta">📎 '+d.archivos.map(function(a){return '<a href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.nombre)+'</a>';}).join(' · ')+'</div>':'')
       +'<div class="cp-item-meta">Registrado desde: '+(d.origen==='compras'?'🛒 Compras':d.origen==='homologacion'?'✅ Homologación':'📇 Directorio')+'</div></div>';
   }).join('')||'<div class="cp-pend">'+(q?'Ningún proveedor coincide con la búsqueda.':'Aún no hay proveedores. Usa <b>+ Nuevo proveedor</b>.')+'</div>';
 }
@@ -302,6 +303,7 @@ function dirEliminar(i){
 function dirEditar(i){
   var f=document.getElementById('dirForm');if(!f)return;
   var d=i===null?{razon_social:'',ruc:'',categorias:[],etiquetas:[],estado:'normal',origen:'directorio'}:_dir[i];
+  _dirFormArch=(d.archivos||[]).slice();_dirFormIdx=i;
   var campo=function(lbl,k,ph){return '<div><label class="cp-lbl">'+lbl+'</label><input class="cp-inp" id="df_'+k+'" value="'+esc(d[k]||'')+'" placeholder="'+(ph||'')+'"></div>';};
   f.innerHTML='<div class="cp-card" style="border-color:var(--primary);"><div class="cp-h">'+(i===null?'Nuevo proveedor':'Editar proveedor')+'</div>'
     +'<div class="cp-grid2">'+campo('Razón social *','razon_social','Ej.: MR Contratistas SAC')+campo('RUC (11 dígitos)','ruc','20xxxxxxxxx')
@@ -309,9 +311,76 @@ function dirEditar(i){
     +campo('N° de cuenta','n_cuenta')+campo('CCI','cci')+campo('Web o red social','web')+'</div>'
     +'<label class="cp-lbl">Observación</label><textarea class="cp-inp" id="df_observacion" rows="2">'+esc(d.observacion||'')+'</textarea>'
     +'<div class="cp-ayuda">Estado actual: '+cpBadge(d.estado)+' — lo actualiza Homologación según las evaluaciones.</div>'
+    +'<label class="cp-lbl">📎 Archivos del proveedor</label>'
+    +cpNota('📎','¿Qué archivos se adjuntan aquí?','Documentos del proveedor que conviene tener a mano: ficha RUC, catálogo o brochure, certificados, constancias de trabajos anteriores, fotos de obras o el voucher de su cuenta bancaria. '
+      +'Pulsa <b>Cargar archivos</b>, elige uno o varios (PDF, Word, Excel o imagen; máximo '+DIR_MAX_MB+' MB cada uno) y espera a que aparezcan en la lista. '
+      +'Se guardan en la carpeta de Drive del sistema, dentro de una carpeta con el nombre del proveedor, y cualquiera con el enlace puede verlos.'
+      +cpEj('Subes <i>Ficha RUC MR Contratistas.pdf</i> y <i>Fotos obra Surco.jpg</i>: quedan en la lista con el botón <b>ver</b>, y en la lista del directorio aparecen debajo del proveedor (📎).'))
+    +'<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;">'
+    +'<input type="file" id="dfArchInp" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.zip" style="display:none" onchange="dirSubirArchivos(this)">'
+    +'<button type="button" class="btn btn-o" id="dfArchBtn" onclick="document.getElementById(\'dfArchInp\').click()">📎 Cargar archivos</button>'
+    +'<a href="#" style="font-size:.95rem;" onclick="dirPegarEnlace();return false;">o pegar un enlace de Drive/OneDrive</a>'
+    +'<span id="dfArchEst" class="cp-ayuda" style="margin:0;"></span></div>'
+    +'<div id="dfArchLista" class="cp-list" style="margin-top:8px;"></div>'
     +'<div class="cp-acts"><button class="btn btn-o" onclick="document.getElementById(\'dirForm\').innerHTML=\'\'">Cancelar</button>'
     +'<button class="btn btn-p" onclick="dirGuardarForm('+(i===null?'null':i)+')">💾 Guardar proveedor</button></div></div>';
   f.scrollIntoView({behavior:'smooth',block:'start'});
+  dirPintarArch();cpUrp();
+}
+// ── Archivos del proveedor ──
+var DIR_MAX_MB=10,_dirFormArch=[],_dirFormIdx=null;
+function dirPintarArch(){
+  var w=document.getElementById('dfArchLista');if(!w)return;
+  w.innerHTML=_dirFormArch.map(function(a,j){
+    return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;font-size:1rem;">'
+      +'<span>📄</span><b style="flex:1;min-width:180px;">'+esc(a.nombre)+'</b>'+(a.mb?'<span class="cp-ayuda" style="margin:0;">'+a.mb+' MB</span>':'')
+      +'<a href="'+esc(a.url)+'" target="_blank" rel="noopener" style="font-weight:700;">ver ↗</a>'
+      +'<button type="button" class="pk-tool del" onclick="dirQuitarArch('+j+')">🗑 Quitar</button></div>';
+  }).join('')||'<div class="cp-ayuda">Todavía no hay archivos.</div>';
+}
+function dirAutoGuardarArch(){
+  // Si el proveedor ya existe, los archivos se guardan de inmediato; si es nuevo, al pulsar «Guardar proveedor».
+  var d=_dirFormIdx===null?null:_dir[_dirFormIdx];
+  if(!d||!d._qid)return;
+  d.archivos=_dirFormArch.slice();
+  dirGuardar(d,function(ok){if(!ok)tst('⚠️ El archivo se subió, pero no se pudo guardar en el directorio. Pulsa «Guardar proveedor».',5000);dirRender();});
+}
+function dirLeerBase64(f){return new Promise(function(ok,mal){var l=new FileReader();l.onload=function(){ok(String(l.result).split(',')[1]);};l.onerror=function(){mal(new Error('No se pudo leer el archivo'));};l.readAsDataURL(f);});}
+function dirSubirArchivos(inp){
+  var files=[].slice.call(inp.files||[]);if(!files.length)return;
+  var est=document.getElementById('dfArchEst'),btn=document.getElementById('dfArchBtn');
+  var nom=(document.getElementById('df_razon_social').value||'').trim()||'Sin nombre';
+  var fallos=[],n=0;btn.disabled=true;
+  function sig(){
+    if(n>=files.length){
+      inp.value='';btn.disabled=false;dirPintarArch();
+      est.innerHTML=fallos.length?'<b style="color:#991B1B;">No se pudo subir:</b> '+esc(fallos.join(' · '))+'. Puedes usar «pegar un enlace».':'✓ Archivos cargados';
+      if(files.length>fallos.length)dirAutoGuardarArch();
+      return;
+    }
+    var f=files[n++],mb=f.size/1048576;
+    est.textContent='Subiendo '+f.name+' ('+n+' de '+files.length+')…';
+    if(mb>DIR_MAX_MB){fallos.push(f.name+' pesa '+mb.toFixed(1)+' MB (máximo '+DIR_MAX_MB+' MB)');sig();return;}
+    dirLeerBase64(f).then(function(b64){
+      qdbFetch({accion:'guardarArchivo',nombre:f.name,mime:f.type||'',base64:b64,carpeta:nom,usuario:getUsuarioCorreo()},function(res){
+        if(res&&res.ok&&res.url){_dirFormArch.push({nombre:res.nombre||f.name,url:res.url,mb:res.mb,fecha:cpHoy()});dirPintarArch();}
+        else fallos.push(f.name+(res&&res.error?': '+res.error:': sin respuesta del servidor'));
+        sig();
+      },120000);
+    }).catch(function(e){fallos.push(f.name+': '+e.message);sig();});
+  }
+  sig();
+}
+function dirPegarEnlace(){
+  var u=prompt('Pega el enlace del archivo (Google Drive u OneDrive, compartido como «Cualquier persona con el enlace»):','');
+  if(!u||!/^https?:\/\//i.test(u.trim())){if(u)tst('El enlace debe empezar con https://');return;}
+  var n=prompt('¿Cómo se llama este archivo? (por ejemplo: Ficha RUC)','')||'Archivo enlazado';
+  _dirFormArch.push({nombre:n.trim(),url:u.trim(),fecha:cpHoy()});dirPintarArch();dirAutoGuardarArch();
+}
+function dirQuitarArch(j){
+  var a=_dirFormArch[j];if(!a)return;
+  if(!confirm('¿Quitar "'+a.nombre+'" de este proveedor?\n\nEl archivo sigue guardado en Drive; solo deja de aparecer aquí.'))return;
+  _dirFormArch.splice(j,1);dirPintarArch();dirAutoGuardarArch();
 }
 function dirGuardarForm(i){
   var g=function(k){return (document.getElementById('df_'+k).value||'').trim();};
@@ -323,6 +392,7 @@ function dirGuardarForm(i){
   var dup=dirBuscar(o);
   if(dup&&dup!==d){tst('⚠️ Ya existe en el directorio: '+dup.razon_social);return;}
   Object.keys(o).forEach(function(k){d[k]=o[k];});
+  d.archivos=_dirFormArch.slice();
   dirGuardar(d,function(ok){
     if(!ok){tst('⚠️ No se pudo guardar en QuintaDB');return;}
     document.getElementById('dirForm').innerHTML='';dirRender();tst('✅ Proveedor guardado');
