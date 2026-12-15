@@ -598,7 +598,7 @@ function cpFormReq(){
     +'<div class="cp-grid2"><div><label class="cp-lbl" for="cqFs">Fecha de solicitud</label><input type="date" class="cp-inp" id="cqFs" value="'+esc(c.fecha_solicitud)+'" onchange="_cpAct.fecha_solicitud=this.value;cpMarcar()"></div>'
     +'<div><label class="cp-lbl" for="cqFt">Fecha tentativa de contratación</label><input type="date" class="cp-inp" id="cqFt" value="'+esc(c.fecha_tentativa)+'" onchange="_cpAct.fecha_tentativa=this.value;cpMarcar()"></div></div>'
     +'<label class="cp-lbl">Valor referencial (S/, con IGV)</label>'
-    +'<div style="font-size:1.15rem;font-weight:700;" id="cqVrRes">'+(cpVR()?cpSoles(cpVR()):'<span style="color:#92400E;">Aún no definido — complétalo con el estudio de mercado de abajo</span>')+'</div>'
+    +cpVrEditorHtml()
     +'<div class="cp-ayuda">Es el monto máximo que se pagaría. Las ofertas que lo superen quedan fuera, y sirve para calificar la facturación en el modelo CTB.</div>'
     +'<label class="cp-lbl" for="cqPt">Peso de la evaluación técnica (%)</label>'
     +'<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><input type="number" min="0" max="100" step="5" class="cp-inp" style="max-width:120px;" id="cqPt" value="'+pt+'" oninput="cpPesos(this.value)">'
@@ -619,6 +619,27 @@ function cpMercadoCalc(){
   else if(m.metodo==='mediana')r=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;
   else r=v.reduce(function(a,b){return a+b;},0)/v.length;
   return {n:v.length,valor:Math.round(r*100)/100,min:v[0],max:v[v.length-1],disp:v[0]>0?v[v.length-1]/v[0]:null};
+}
+// Valor referencial: se calcula con el estudio de mercado o se escribe a mano (con motivo)
+function cpVrEditorHtml(){
+  var m=cpMer();
+  if(!m.manual){
+    return '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">'
+      +'<div style="font-size:1.15rem;font-weight:700;" id="cqVrRes">'+(cpVR()?cpSoles(cpVR()):'<span style="color:#92400E;">Aún no definido</span>')+'</div>'
+      +'<button type="button" class="btn btn-o btn-sm" onclick="cpVrManual(true)">✏️ Escribirlo a mano</button></div>'
+      +'<div class="cp-ayuda">Ahora se calcula con el <b>estudio de mercado</b> (más abajo). Si ya tienes un monto aprobado, pulsa <b>Escribirlo a mano</b>.</div>';
+  }
+  return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    +'<span style="font-size:1.1rem;font-weight:700;">S/</span><input id="cqVrMan" class="cp-inp" style="max-width:200px;font-size:1.1rem;font-weight:700;" inputmode="decimal" value="'+(cpVR()==null?'':cpVR())+'" placeholder="Ej.: 4770" oninput="cpT().valor_referencial=cpNum(this.value);cpMarcar()">'
+    +'<button type="button" class="btn btn-o btn-sm" onclick="cpVrManual(false)">↩ Volver a calcularlo con el estudio de mercado</button></div>'
+    +'<input class="cp-inp" style="margin-top:8px;" value="'+esc(m.motivo||'')+'" placeholder="Motivo (obligatorio): ej. presupuesto aprobado por la Dirección el 10/12/2026" oninput="cpMer().motivo=this.value;cpMarcar()">'
+    +'<div class="cp-ayuda">Valor escrito a mano. Deja constancia del motivo para que se entienda de dónde sale.</div>';
+}
+function cpVrManual(on){
+  var m=cpMer();m.manual=!!on;
+  if(!on)cpMercadoAplicar();
+  cpMarcar();cpRender();
+  if(on)setTimeout(function(){var i=document.getElementById('cqVrMan');if(i){i.focus();i.select();i.scrollIntoView({block:'center'});}},60);
 }
 function cpMercadoAplicar(){
   var m=cpMer(),r=cpMercadoCalc();
@@ -665,7 +686,7 @@ function cpMercadoHtml(){
       +cpEj('Con una sola fuente de S/ 4,770, los tres métodos dan lo mismo (S/ 4,770): por eso el sistema recomienda conseguir al menos 2 o 3 fuentes.'))
     +avisos
     +'<label style="display:flex;gap:8px;align-items:center;font-size:1rem;margin-top:12px;"><input type="checkbox" style="width:20px;height:20px;"'+(m.manual?' checked':'')
-    +' onchange="cpMer().manual=this.checked;cpMarcar();if(!this.checked)cpMercadoAplicar();cpRender()">Fijar el valor referencial a mano (por ejemplo, si hay un presupuesto aprobado)</label>'
+    +' onchange="cpVrManual(this.checked)">Fijar el valor referencial a mano (por ejemplo, si hay un presupuesto aprobado)</label>'
     +(m.manual?'<div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap;"><input class="cp-inp" style="max-width:220px;" inputmode="decimal" value="'+(cpVR()==null?'':cpVR())+'" onchange="cpT().valor_referencial=cpNum(this.value);cpMarcar();cpMercadoAplicar()">'
       +'<input class="cp-inp" style="flex:1;min-width:220px;" value="'+esc(m.motivo||'')+'" placeholder="Motivo (obligatorio dejar constancia)" oninput="cpMer().motivo=this.value;cpMarcar()"></div>':'')
     +'</div>';
