@@ -943,6 +943,75 @@ function cpModeloCard(cual,ico,tit,para){
     +'<details style="font-size:.95rem;line-height:1.5;"><summary style="cursor:pointer;font-weight:700;color:var(--primary);">👁 Ver qué trae</summary><div style="margin-top:6px;">'+det+'</div></details>'
     +'<button type="button" class="btn btn-p btn-sm" style="margin-top:auto;" onclick="cpAplicarPlantilla(\''+cual+'\')">Cargar este modelo</button></div>';
 }
+// ── Urpito IA: propone requisitos y criterios (grupo, forma de calificar, niveles o tramos y puntaje) ──
+var _cpIa={estado:'',propuesta:null,error:''};
+function cpIaCardHtml(){
+  var h='<div class="cp-card" id="cpIaCard" style="border-color:#8B5CF6;"><div class="cp-h">🤖 Urpito IA te ayuda a armar las bases</div>'
+    +cpNota('✨','¿Cómo funciona?','La IA lee el <b>nombre</b>, la <b>categoría</b>, la <b>descripción</b> y las <b>partidas</b> del requerimiento, y propone: requisitos habilitadores, criterios técnicos con su <b>grupo</b>, <b>cómo se califica</b> (por tramos o por niveles), sus <b>niveles o tramos</b> y el <b>puntaje máximo</b> de cada uno (sumando 100), el mínimo técnico y el peso técnico. '
+      +'Tú revisas la propuesta y decides si la usas completa, si solo agregas los criterios, o si la descartas. Después puedes corregir todo a mano.'
+      +cpEj('Para <i>Tabiquería drywall y albañilería menor</i> podría proponer: requisito “RUC activo y habido”; criterios “Obras similares en los últimos 3 años” (por tramos: 5 o más = 25 pts), “Garantía de los trabajos” (por tramos en meses) y “Calidad de materiales especificada” (por niveles).'))
+    +'<label class="cp-lbl" for="cpIaPedido">¿Algo que la IA deba tomar en cuenta? (opcional)</label>'
+    +'<textarea class="cp-inp" id="cpIaPedido" rows="2" placeholder="Ej.: es un trabajo pequeño en casa; me importa mucho la garantía y que dejen limpio">'+esc(_cpIa.pedido||'')+'</textarea>'
+    +'<div class="cp-acts"><span class="cp-ayuda" style="margin:0;">Tarda entre 10 y 40 segundos.</span>'
+    +'<button class="btn btn-p" id="cpIaBtn" onclick="cpIaProponer()"'+(_cpIa.estado==='cargando'?' disabled':'')+'>'+(_cpIa.estado==='cargando'?'⏳ Urpito está pensando…':'✨ Proponer bases con IA')+'</button></div>';
+  if(_cpIa.estado==='error')h+='<div class="cp-aviso">No se pudo obtener la propuesta: '+esc(_cpIa.error)+'</div>';
+  if(_cpIa.propuesta)h+=cpIaPropuestaHtml(_cpIa.propuesta);
+  return h+'</div>';
+}
+function cpIaPropuestaHtml(b){
+  var tipo=function(f){return f.tipo==='tramos'?'por tramos ('+esc(f.unidad||'valor')+')':f.tipo==='niveles'?'por niveles':'puntaje directo';};
+  var det=function(f){
+    if(f.tipo==='tramos')return f.tramos.map(function(x,i){return (i>0&&cpNum(x.desde)===0?'menos de '+esc(String(f.tramos[i-1].desde)):esc(String(x.desde))+' o más')+' = '+x.pts+' pts';}).join(' · ');
+    if(f.tipo==='niveles')return f.niveles.map(function(x){return esc(x.txt)+' = '+x.pts+' pts';}).join(' · ');
+    return 'de 0 a '+f.max+' pts';
+  };
+  var suma=Math.round(b.factores.reduce(function(a,f){return a+(cpNum(f.max)||0);},0)*10)/10;
+  return '<div style="background:#F5F3FF;border:1.5px solid #C4B5FD;border-radius:10px;padding:14px 16px;margin-top:10px;">'
+    +'<div class="cp-h" style="font-size:1.1rem;">Propuesta de Urpito IA</div>'
+    +(b.explicacion?'<div style="font-size:1rem;margin-bottom:8px;">'+esc(b.explicacion)+'</div>':'')
+    +'<b>Requisitos habilitadores ('+b.requisitos.length+'):</b><ul style="margin:4px 0 10px 20px;line-height:1.55;">'
+    +b.requisitos.map(function(r){return '<li>'+esc(r.nombre)+(r.evidencia?' <span style="color:var(--muted);">— '+esc(r.evidencia)+'</span>':'')+'</li>';}).join('')+'</ul>'
+    +'<b>Criterios técnicos ('+b.factores.length+', suman '+suma+' pts):</b>'
+    +'<div class="cp-scroll" style="margin-top:6px;"><table class="cp-tabla"><thead><tr><th>Grupo</th><th>Criterio</th><th class="num">Máx.</th><th>Cómo se califica</th></tr></thead><tbody>'
+    +b.factores.map(function(f){return '<tr><td>'+esc(f.grupo||'—')+'</td><td><b>'+esc(f.nombre)+'</b>'+(f.ayuda?'<div class="cp-ayuda">'+esc(f.ayuda)+'</div>':'')+'</td>'
+      +'<td class="num"><b>'+f.max+'</b></td><td>'+tipo(f)+'<div class="cp-ayuda">'+det(f)+'</div></td></tr>';}).join('')
+    +'</tbody></table></div>'
+    +'<div style="margin-top:8px;font-size:1rem;"><b>Mínimo técnico:</b> '+b.minimo+' pts · <b>Peso técnico sugerido:</b> '+b.peso_tecnico+' % (económico '+(100-b.peso_tecnico)+' %)</div>'
+    +'<div class="cp-acts"><button class="btn btn-o" onclick="_cpIa.propuesta=null;_cpIa.estado=\'\';cpRender()">✕ Descartar</button>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-o" onclick="cpIaUsar(\'criterios\')">＋ Agregar solo los criterios</button>'
+    +'<button class="btn btn-p" onclick="cpIaUsar(\'todo\')">✓ Usar toda la propuesta</button></div></div>'
+    +'<div class="cp-ayuda">La IA puede equivocarse: revisa los puntajes y las descripciones antes de evaluar.</div></div>';
+}
+function cpIaProponer(){
+  var c=_cpAct,k=getCategoria(c.categoria),t=cpT();
+  var ped=document.getElementById('cpIaPedido');_cpIa.pedido=ped?ped.value:'';
+  if(!c.nombre||c.nombre==='Nuevo requerimiento'){tst('Primero escribe el nombre del requerimiento (paso 1)');return;}
+  var datos={nombre:c.nombre,categoria:k?k.nombre:'',descripcion:String(c.descripcion||'').slice(0,600),
+    partidas:(c.partidas||[]).slice(0,15).map(function(p){return String(p.descripcion||'').slice(0,120)+(p.unidad?' ('+p.unidad+')':'');}).filter(Boolean),
+    valor_referencial:cpVR()||'',criterios_actuales:t.factores.map(function(f){return f.nombre;}).filter(Boolean).slice(0,12),
+    pedido:String(_cpIa.pedido||'').slice(0,400)};
+  _cpIa.estado='cargando';_cpIa.error='';_cpIa.propuesta=null;cpRender();
+  var card=document.getElementById('cpIaCard');if(card)card.scrollIntoView({behavior:'smooth',block:'start'});
+  qdbFetch({accion:'proponerBases',datos:JSON.stringify(datos)},function(res){
+    if(res&&res.ok&&res.bases){_cpIa.estado='ok';_cpIa.propuesta=res.bases;}
+    else{_cpIa.estado='error';_cpIa.error=(res&&res.error)?res.error:'el servidor no respondió. Si recién se agregó esta función, publica el Apps Script v13.';}
+    cpRender();
+    var c2=document.getElementById('cpIaCard');if(c2)c2.scrollIntoView({behavior:'smooth',block:'start'});
+  },150000);
+}
+function cpIaUsar(modo){
+  var b=_cpIa.propuesta,t=cpT();if(!b)return;
+  var nuevos=b.factores.map(function(f){var o=JSON.parse(JSON.stringify(f));o.id=cpUid('fc');return o;});
+  if(modo==='todo'){
+    if((t.requisitos.length||t.factores.length)&&!confirm('Esto reemplaza los requisitos y criterios que ya tienes (y las calificaciones hechas con ellos).\n\n¿Usar la propuesta de la IA?'))return;
+    t.requisitos=b.requisitos.map(function(r){return {id:cpUid('rq'),nombre:r.nombre,evidencia:r.evidencia};});
+    t.factores=nuevos;t.minimo=b.minimo;t.eval={};_cpAct.peso_tecnico=b.peso_tecnico;
+  } else {
+    t.factores=t.factores.concat(nuevos);
+  }
+  _cpIa.propuesta=null;_cpIa.estado='';cpMarcar();cpRender();
+  tst(modo==='todo'?'✅ Bases de la IA cargadas: revísalas y ajústalas':'✅ Criterios agregados: revisa que la suma dé 100',5000);
+}
 // ── Paso 3: Bases (requisitos habilitadores y criterios técnicos) ──
 function cpVistaBases(){
   var t=cpT(),pt=cpNum(_cpAct.peso_tecnico)==null?70:cpNum(_cpAct.peso_tecnico);
@@ -964,6 +1033,7 @@ function cpVistaBases(){
     +cpModeloCard('obras','🏗️','Obras y servicios menores','Contratistas y maestros de obra: drywall, pintura, gasfitería, electricidad, carpintería.')
     +cpModeloCard('cat','🗂️','Desde los criterios de la categoría','Los criterios sugeridos de la categoría del requerimiento, los mismos que usa Homologación.')
     +'</div></div>';
+  h+=cpIaCardHtml();
   // Requisitos
   h+='<div class="cp-card"><div class="cp-h">1. Requisitos habilitadores</div>'+cpNota('🚪','¿Qué es un requisito habilitador?','Es una condición que se <b>cumple o no</b>; no da puntos. Si un postor no cumple uno solo, queda fuera. Escribe también con qué documento se comprueba.'
     +cpEj('Requisito: <i>RUC activo y habido</i> · Cómo se comprueba: <i>consulta RUC en SUNAT</i>. Si SUNAT muestra “no habido”, el postor queda fuera aunque su propuesta sea buena.'))
@@ -982,7 +1052,8 @@ function cpVistaBases(){
       +'<li><b>Por niveles</b> (eliges una descripción): <i>Grado del líder</i>, máx. 3 → Doctorado 3; Maestría 2; Diplomado 1. Con <b>Maestría</b> obtiene <b>2</b>.</li>'
       +'<li><b>Puntaje directo</b> (el evaluador pone los puntos): <i>Calidad de la presentación</i>, máx. 10 → el evaluador le pone <b>7</b>.</li></ul>'))
     +t.factores.map(function(f,i){return cpFactorHtml(f,i);}).join('')
-    +'<div class="cp-acts"><button class="btn btn-o" onclick="cpAddFactor()">+ Agregar criterio</button>'
+    +'<div class="cp-acts"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-o" onclick="cpAddFactor()">+ Agregar criterio</button>'
+    +'<button class="btn btn-o" onclick="var c=document.getElementById(\'cpIaCard\');if(c)c.scrollIntoView({behavior:\'smooth\',block:\'start\'})">🤖 Pedir ayuda a Urpito IA</button></div>'
     +'<span style="font-size:1.05rem;font-weight:700;color:'+(suma===100?'#059669':'#991B1B')+'">Suma de puntajes máximos: '+suma+(suma===100?' ✓':' — debe ser 100')+'</span></div></div>';
   // Mínimo
   h+='<div class="cp-card"><div class="cp-h">3. Puntaje técnico mínimo</div>'
