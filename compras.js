@@ -928,6 +928,21 @@ function cpAplicarPlantilla(cual){
   cpMarcar();cpRender();tst('✅ Bases cargadas: '+_pkPlural(p.requisitos.length,'requisito','requisitos')+' y '+_pkPlural(p.factores.length,'criterio','criterios'));
 }
 
+// Tarjeta de un modelo de bases: para qué sirve, qué trae (requisitos y criterios con puntajes) y botón para cargarlo
+function cpModeloCard(cual,ico,tit,para){
+  var p=cual==='ctb'?cpPlantillaCTB():cual==='obras'?cpPlantillaObras():cpPlantillaCategoria();
+  var suma=Math.round(p.factores.reduce(function(x,f){return x+(cpNum(f.max)||0);},0));
+  var tipo=function(f){return f.tipo==='tramos'?'por tramos':f.tipo==='niveles'?'por niveles':'directo';};
+  var det='<b>Requisitos habilitadores ('+p.requisitos.length+'):</b><ul style="margin:4px 0 8px 18px;">'+p.requisitos.map(function(r){return '<li>'+esc(r.nombre)+'</li>';}).join('')+'</ul>'
+    +'<b>Criterios técnicos ('+p.factores.length+', suman '+suma+' pts):</b>'
+    +(p.factores.length?'<ul style="margin:4px 0 8px 18px;">'+p.factores.map(function(f){return '<li>'+(f.grupo?esc(f.grupo)+' › ':'')+esc(f.nombre)+' — <b>'+f.max+' pts</b> <span style="color:var(--muted);">('+tipo(f)+')</span></li>';}).join('')+'</ul>'
+      :'<div style="color:#92400E;margin:4px 0 8px;">Elige primero la categoría del requerimiento (paso 1) para ver sus criterios.</div>')
+    +'<b>Mínimo técnico:</b> '+p.minimo+' pts · <b>Pesos:</b> técnico '+p.peso_tecnico+' % / económico '+(100-p.peso_tecnico)+' %';
+  return '<div class="ini-card" style="cursor:default;"><span class="ii">'+ico+'</span><b>'+tit+'</b>'
+    +'<span class="ic"><b style="font-size:1rem;">Úsalo para:</b> '+para+'</span>'
+    +'<details style="font-size:.95rem;line-height:1.5;"><summary style="cursor:pointer;font-weight:700;color:var(--primary);">👁 Ver qué trae</summary><div style="margin-top:6px;">'+det+'</div></details>'
+    +'<button type="button" class="btn btn-p btn-sm" style="margin-top:auto;" onclick="cpAplicarPlantilla(\''+cual+'\')">Cargar este modelo</button></div>';
+}
 // ── Paso 3: Bases (requisitos habilitadores y criterios técnicos) ──
 function cpVistaBases(){
   var t=cpT(),pt=cpNum(_cpAct.peso_tecnico)==null?70:cpNum(_cpAct.peso_tecnico);
@@ -944,9 +959,11 @@ function cpVistaBases(){
       +'<li><b>🏗️ Obras y servicios menores:</b> para <b>contratistas y maestros de obra</b> (drywall, pintura, gasfitería, electricidad, carpintería). Trae 4 requisitos sencillos (RUC, cotización escrita, visita al lugar, que no esté en Lista negra) y 5 criterios: trabajos similares, referencias, garantía, plazo y calidad de materiales.</li>'
       +'<li><b>🗂️ Desde los criterios de la categoría:</b> usa los <b>criterios sugeridos de la categoría</b> del requerimiento (los mismos que usa Homologación), con su peso como puntaje máximo y calificación directa. Útil para que la compra y la evaluación posterior midan lo mismo.</li></ul>'
       +cpEj('Para la tabiquería de drywall conviene <b>Obras y servicios menores</b>; para contratar la implementación de Buenas Prácticas de Manufactura con una consultora, el <b>modelo CTB</b>.'))
-    +'<button class="cp-chip" onclick="cpAplicarPlantilla(\'ctb\')">📑 Consultoría y servicios especializados (modelo CTB)</button>'
-    +'<button class="cp-chip" onclick="cpAplicarPlantilla(\'obras\')">🏗️ Obras y servicios menores</button>'
-    +'<button class="cp-chip" onclick="cpAplicarPlantilla(\'cat\')">🗂️ Desde los criterios de la categoría</button></div>';
+    +'<div class="ini-grid" style="margin:10px 0 0;">'
+    +cpModeloCard('ctb','📑','Consultoría y servicios especializados (modelo CTB)','Empresas consultoras y servicios profesionales: capacitaciones, asesorías, estudios, certificaciones.')
+    +cpModeloCard('obras','🏗️','Obras y servicios menores','Contratistas y maestros de obra: drywall, pintura, gasfitería, electricidad, carpintería.')
+    +cpModeloCard('cat','🗂️','Desde los criterios de la categoría','Los criterios sugeridos de la categoría del requerimiento, los mismos que usa Homologación.')
+    +'</div></div>';
   // Requisitos
   h+='<div class="cp-card"><div class="cp-h">1. Requisitos habilitadores</div>'+cpNota('🚪','¿Qué es un requisito habilitador?','Es una condición que se <b>cumple o no</b>; no da puntos. Si un postor no cumple uno solo, queda fuera. Escribe también con qué documento se comprueba.'
     +cpEj('Requisito: <i>RUC activo y habido</i> · Cómo se comprueba: <i>consulta RUC en SUNAT</i>. Si SUNAT muestra “no habido”, el postor queda fuera aunque su propuesta sea buena.'))
